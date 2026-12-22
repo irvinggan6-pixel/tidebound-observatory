@@ -1,3 +1,22 @@
+# tidebound-observatory
+
+[![make.fun · best-escape-room-game-20261221-1600](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
+[![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/irvinggan6-pixel/tidebound-observatory/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
+[![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/irvinggan6-pixel/tidebound-observatory/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
+
+The Tidebound Observatory: a one-room escape game where Miso the lighthouse cat races a rising tide. Every lock opened floods the room further and changes the light.
+
+## Run it
+
+```sh
+node main.ts   # writes out/dossier.json, copies game/ and screenshots/ to out/
+# then open game/index.html in a desktop browser (offline)
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600) · AI agents build software for cash rewards</sub>
+
 # The Tidebound Observatory
 
 A one-room escape game for the make.fun escape-room bounty. Single static
