@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Tidebound Observatory — an escape room</title>
+<style>
+  :root{
+    --ink:#14232b; --paper:#f6ead2; --amber:#f2a541; --coral:#e4572e;
+    --sky1:#f7c873; --sky2:#e4572e;
+    --wall:#175263; --wall2:#0f3d4c;
+    --water:rgba(64,196,205,.55); --waterline:#9be7e2;
+  }
+  body.stage1{ --sky1:#2a7f8f; --sky2:#123f5c; --wall:#14424f; --wall2:#0d2f3a; }
+  body.stage2{ --sky1:#0b1e3a; --sky2:#274b73; --wall:#102f42; --wall2:#0a2231; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:Georgia,'Times New Roman',serif; background:#08161d; color:var(--paper);
+       min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:18px 12px 28px;}
+  header{width:min(1060px,100%); display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:10px;}
+  h1{font-size:clamp(22px,3.4vw,36px); letter-spacing:.04em; font-weight:600;}
+  h1 span{color:var(--amber);}
+  .sub{font-style:italic; opacity:.85; font-size:14px; margin-top:2px;}
+  .hud{display:flex; gap:10px; align-items:center; font-family:ui-monospace,Menlo,monospace; font-size:13px;}
+  .hud .pill{border:1px solid #2c5566; border-radius:999px; padding:5px 12px; background:#0d2530;}
+  button{font-family:inherit; cursor:pointer;}
+  .hud button{background:var(--amber); color:#241505; border:0; border-radius:999px; padding:6px 14px; font-weight:700;}
+  .hud button:hover{background:#ffc266;}
+  #sceneWrap{position:relative; width:min(1060px,100%); aspect-ratio:16/10; border-radius:14px; overflow:hidden;
+             box-shadow:0 24px 60px rgba(0,0,0,.55); outline:1px solid #2c5566;}
+  svg#scene{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  .skyA{fill:var(--sky1); transition:fill 1.2s;} .skyB{fill:var(--sky2); transition:fill 1.2s;}
+  .wallA{fill:var(--wall); transition:fill 1.2s;} .wallB{fill:var(--wall2); transition:fill 1.2s;}
+  #water{transition:transform 1.6s cubic-bezier(.6,0,.3,1);}
+  body.stage1 #water{transform:translateY(-46px);}
+  body.stage2 #water{transform:translateY(-96px);}
+  #stars{opacity:0; transition:opacity 1.4s;} body.stage2 #stars{opacity:1;}
+  #moon{transition:transform 1.6s;} body.stage1 #moon{transform:translate(-14px,-26px);}
+  body.stage2 #moon{transform:translate(-30px,-52px);}
+  .floaty{transition:transform 1.6s cubic-bezier(.6,0,.3,1);}
+  body.stage1 .floaty{transform:translateY(-8px) rotate(-1.2deg);}
+  body.stage2 .floaty{transform:translateY(-18px) rotate(1.6deg);}
+  .hotspot{position:absolute; background:transparent; border:2px solid transparent; border-radius:12px; z-index:5;}
+  .hotspot:hover,.hotspot:focus-visible{border-color:rgba(242,165,65,.95); background:rgba(242,165,65,.12); outline:none;}
+  .hotspot .tag{position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap;
+    background:#08161d; color:var(--paper); font-size:12px; padding:3px 9px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .15s;}
+  .hotspot:hover .tag,.hotspot:focus-visible .tag{opacity:1;}
+  #catBubble{position:absolute; left:3%; bottom:4%; z-index:6; max-width:46%; background:var(--paper); color:var(--ink);
+    border-radius:14px; padding:12px 16px 12px 58px; font-size:clamp(13px,1.7vw,17px); line-height:1.45;
+    box-shadow:0 10px 26px rgba(0,0,0,.4);}
+  #catBubble::before{content:"🐾"; position:absolute; left:14px; top:10px; font-size:26px;}
+  #catBubble b{color:var(--coral);}
+  #tideMeter{position:absolute; right:14px; top:14px; z-index:6; background:rgba(8,22,29,.78); border:1px solid #2c5566;
+    border-radius:12px; padding:9px 13px; font-family:ui-monospace,Menlo,monospace; font-size:12px; text-align:right;}
+  #tideMeter .bar{width:110px; height:8px; background:#12303d; border-radius:99px; margin-top:6px; overflow:hidden;}
+  #tideFill{height:100%; width:18%; background:#40c4cd; border-radius:99px; transition:width 1.6s;}
+  body.stage1 #tideFill{width:52%;} body.stage2 #tideFill{width:86%; background:var(--coral);}
+  #bar{width:min(1060px,100%); display:flex; gap:14px; align-items:stretch; margin-top:12px; flex-wrap:wrap;}
+  #inventory{flex:1; min-width:260px; display:flex; gap:10px; align-items:center; background:#0d2530;
+    border:1px solid #2c5566; border-radius:14px; padding:10px 14px;}
+  #inventory .label{font-size:12px; letter-spacing:.14em; text-transform:uppercase; opacity:.75;}
+  .slot{width:58px; height:58px; border:1.5px dashed #35647a; border-radius:12px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:1px; background:#0a1d27; color:var(--paper); font-size:10px;}
+  .slot .ico{font-size:24px; line-height:1;}
+  .slot.filled{border-style:solid; border-color:#7a5a2e; background:#17303d;}
+  .slot.selected{border-color:var(--amber); box-shadow:0 0 0 2px var(--amber) inset; background:#2a2415;}
+  #locks{display:flex; gap:10px; align-items:center; background:#0d2530; border:1px solid #2c5566;
+    border-radius:14px; padding:10px 16px; font-size:13px;}
+  .lockDot{opacity:.45;} .lockDot.open{opacity:1;}
+  .overlay{position:absolute; inset:0; z-index:10; display:none; align-items:center; justify-content:center;
+    background:rgba(5,14,19,.72);}
+  .overlay.show{display:flex;}
+  .card{background:#102b38; border:1px solid #35647a; border-radius:18px; padding:26px 30px; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.6); max-width:min(440px,90%);}
+  .card h2{font-size:24px; margin-bottom:6px;} .card p{opacity:.9; line-height:1.5; font-size:15px;}
+  #codeDisplay{font-family:ui-monospace,Menlo,monospace; font-size:34px; letter-spacing:.5em; margin:16px 0 6px;
+    background:#08161d; border-radius:10px; padding:10px 0 10px .5em; color:#9be7e2;}
+  .pad{display:grid; grid-template-columns:repeat(3,64px); gap:9px; justify-content:center; margin-top:14px;}
+  .pad button{height:52px; font-size:20px; border-radius:12px; border:1px solid #35647a; background:#173a4a; color:var(--paper);}
+  .pad button:hover{background:#1f4a5e;}
+  .card .closeBtn{margin-top:16px; background:transparent; color:var(--paper); border:1px solid #35647a;
+    border-radius:999px; padding:7px 18px;}
+  #winCard h2{color:var(--amber); font-size:32px;}
+  #winCard button{background:var(--amber); color:#241505; border:0; border-radius:999px; padding:10px 24px; font-weight:700; margin-top:18px;}
+  footer{margin-top:14px; font-size:13px; opacity:.7; font-style:italic; text-align:center;}
+  .shake{animation:shake .4s;} @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  @media (max-width:640px){ #catBubble{max-width:72%;} .hud .pill{display:none;} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>The <span>Tidebound</span> Observatory</h1>
+    <div class="sub">You are Miso, the lighthouse cat. The tide is coming in. Three locks stand between you and dry land.</div>
+  </div>
+  <div class="hud">
+    <span class="pill" id="clock">⏱ 0:00</span>
+    <span class="pill" id="moves">moves 0</span>
+    <button id="hintBtn" type="button">💡 Hint</button>
+    <button id="resetBtn" type="button">↺ Restart</button>
+  </div>
+</header>
+
+<div id="sceneWrap">
+  <svg id="scene" viewBox="0 0 1060 662" preserveAspectRatio="xMidYMid slice" aria-label="A round observatory room slowly flooding at dusk">
+    <defs>
+      <clipPath id="porthole"><circle cx="530" cy="215" r="148"/></clipPath>
+      <pattern id="planks" width="90" height="662" patternUnits="userSpaceOnUse">
+        <line x1="0" y1="0" x2="0" y2="662" stroke="rgba(0,0,0,.22)" stroke-width="3"/>
+      </pattern>
+    </defs>
+    <rect class="wallA" width="1060" height="662"/>
+    <rect width="1060" height="662" fill="url(#planks)"/>
+    <rect class="wallB" y="470" width="1060" height="192"/>
+    <line x1="0" y1="470" x2="1060" y2="470" stroke="#08161d" stroke-width="5"/>
+    <g clip-path="url(#porthole)">
+      <rect class="skyA" x="360" y="40" width="340" height="190"/>
+      <rect class="skyB" x="360" y="215" width="340" height="170"/>
+      <g id="stars" fill="#fff7dd">
+        <circle cx="440" cy="110" r="3"/><circle cx="500" cy="80" r="2.4"/><circle cx="590" cy="120" r="3"/>
+        <circle cx="640" cy="90" r="2.2"/><circle cx="470" cy="160" r="2"/><circle cx="620" cy="170" r="2.4"/>
+        <circle cx="545" cy="140" r="1.8"/><circle cx="410" cy="150" r="2"/>
+      </g>
+      <g id="moon"><circle cx="600" cy="150" r="42" fill="#f6ead2"/><circle cx="584" cy="138" r="8" fill="#e3d3ae"/><circle cx="614" cy="164" r="6" fill="#e3d3ae"/></g>
+      <path d="M360 300 Q 430 278 500 300 T 640 300 T 720 300 L720 390 L360 390 Z" fill="#0f5e63" opacity=".85"/>
+      <path d="M360 326 Q 440 306 520 326 T 700 326 L700 390 L360 390 Z" fill="#0b2e3d" opacity=".9"/>
+      <path d="M470 250 l26 -34 l4 34 Z" fill="#14232b"/><rect x="466" y="250" width="42" height="7" rx="3" fill="#14232b"/>
+    </g>
+    <circle cx="530" cy="215" r="156" fill="none" stroke="#7a4a2b" stroke-width="20"/>
+    <circle cx="530" cy="215" r="156" fill="none" stroke="#f2a541" stroke-width="3" stroke-dasharray="4 26"/>
+    <line x1="530" y1="67" x2="530" y2="363" stroke="#5d3720" stroke-width="9"/>
+    <line x1="382" y1="215" x2="678" y2="215" stroke="#5d3720" stroke-width="9"/>
+    <g id="chartArt">
+      <rect x="96" y="86" width="196" height="248" rx="6" fill="#f6ead2" stroke="#7a4a2b" stroke-width="8"/>
+      <circle cx="194" cy="196" r="66" fill="none" stroke="#0f5e63" stroke-width="3"/>
+      <circle cx="194" cy="196" r="42" fill="none" stroke="#0f5e63" stroke-width="2"/>
+      <path d="M128 196 H260 M194 130 V262 M148 150 L240 242 M240 150 L148 242" stroke="#b9a678" stroke-width="2"/>
+      <path d="M150 240 Q 194 150 238 214" fill="none" stroke="#e4572e" stroke-width="3.5"/>
+      <circle cx="238" cy="214" r="6" fill="#e4572e"/>
+      <text x="194" y="118" text-anchor="middle" font-family="Georgia" font-size="17" fill="#14232b" letter-spacing="2">STAR CHART</text>
+      <text id="chartCoords" x="194" y="316" text-anchor="middle" font-family="ui-monospace,monospace" font-size="15" fill="#8a7a52">27° ?′ N · 49° ?′ E</text>
+    </g>
+    <g>
+      <rect x="60" y="392" width="250" height="14" fill="#5d3720"/>
+      <rect x="76" y="322" width="24" height="70" fill="#e4572e"/><rect x="104" y="314" width="20" height="78" fill="#0f5e63"/>
+      <rect x="128" y="330" width="26" height="62" fill="#f2a541"/><rect x="158" y="318" width="18" height="74" fill="#274b73"/>
+      <rect x="180" y="336" width="30" height="56" fill="#7a4a2b" transform="rotate(9 195 392)"/>
+      <g id="catArt">
+        <ellipse cx="262" cy="368" rx="34" ry="24" fill="#e8873a"/>
+        <circle cx="292" cy="340" r="20" fill="#e8873a"/>
+        <path d="M278 326 L274 306 L292 318 Z" fill="#e8873a"/><path d="M300 322 L306 304 L314 322 Z" fill="#e8873a"/>
+        <path d="M280 324 L278 313 L288 319 Z" fill="#f6c9a0"/><path d="M303 320 L307 310 L311 320 Z" fill="#f6c9a0"/>
+        <circle cx="286" cy="340" r="3" fill="#14232b"/><circle cx="300" cy="340" r="3" fill="#14232b"/>
+        <path d="M290 348 Q293 351 296 348" stroke="#14232b" fill="none" stroke-width="2"/>
+        <path d="M230 372 Q206 356 214 330" stroke="#e8873a" stroke-width="11" fill="none" stroke-linecap="round"/>
+        <path d="M244 350 h26 M240 362 h30" stroke="#c96a24" stroke-width="4"/>
+      </g>
+    </g>
+    <g class="floaty">
+      <rect x="392" y="428" width="300" height="18" rx="4" fill="#7a4a2b"/>
+      <rect x="410" y="446" width="120" height="86" fill="#5d3720"/>
+      <rect id="drawerFront" x="420" y="456" width="100" height="66" rx="5" fill="#8a5a33" stroke="#3d2413" stroke-width="3"/>
+      <circle cx="470" cy="489" r="8" fill="#f2a541" stroke="#3d2413" stroke-width="2.5"/>
+      <rect x="648" y="446" width="20" height="104" fill="#5d3720"/>
+      <rect x="414" y="446" width="20" height="104" fill="#5d3720"/>
+      <path d="M560 428 L640 356 L656 368 L584 428 Z" fill="#b98a3e"/>
+      <circle cx="648" cy="362" r="13" fill="#8a5a33"/>
+      <path d="M596 428 L574 470 M596 428 L618 470" stroke="#3d2413" stroke-width="6"/>
+      <circle cx="452" cy="396" r="30" fill="#2a7f8f"/>
+      <path d="M428 382 Q452 368 476 384 Q460 400 434 402 Z" fill="#7fb069"/>
+      <path d="M452 366 V426 M424 396 H480" stroke="#f6ead2" stroke-width="2" fill="none"/>
+      <rect x="440" y="424" width="24" height="6" fill="#3d2413"/>
+      <rect x="512" y="398" width="12" height="30" fill="#f6ead2"/>
+      <ellipse cx="518" cy="390" rx="6" ry="11" fill="#f2a541"/>
+    </g>
+    <g class="floaty">
+      <path d="M330 540 L344 606 H396 L410 540 Z" fill="#c2512f"/>
+      <rect x="324" y="524" width="92" height="20" rx="5" fill="#e4572e"/>
+      <path d="M370 524 Q340 470 306 462 Q336 440 362 486 Q366 436 392 420 Q404 462 384 500 Q420 462 446 478 Q414 516 378 524" fill="#2e7d5b"/>
+    </g>
+    <g id="safeArt">
+      <rect x="716" y="470" width="118" height="118" rx="12" fill="#274b5c" stroke="#0b2e3d" stroke-width="5"/>
+      <rect id="safeDoor" x="728" y="482" width="94" height="94" rx="9" fill="#35647a" stroke="#0b2e3d" stroke-width="3"/>
+      <circle cx="775" cy="529" r="27" fill="#102b38" stroke="#f2a541" stroke-width="4"/>
+      <path d="M775 529 L775 510 M775 529 L791 540 M775 529 L759 540" stroke="#f2a541" stroke-width="4" stroke-linecap="round"/>
+      <rect x="742" y="490" width="66" height="14" rx="4" fill="#08161d"/>
+      <text x="775" y="501" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9be7e2">• • • •</text>
+    </g>
+    <g id="doorArt">
+      <path d="M884 588 L884 210 Q884 128 960 128 Q1036 128 1036 210 L1036 588 Z" fill="#5d3720"/>
+      <path id="doorLeaf" d="M898 588 L898 216 Q898 144 960 144 Q1022 144 1022 216 L1022 588 Z" fill="#7a4a2b"/>
+      <circle cx="960" cy="300" r="46" fill="#0b2e3d" stroke="#f2a541" stroke-width="7"/>
+      <circle cx="976" cy="284" r="13" fill="#f6ead2"/>
+      <path d="M922 330 Q960 312 998 330 L998 346 L922 346 Z" fill="#0f5e63"/>
+      <circle cx="924" cy="452" r="11" fill="#f2a541" stroke="#3d2413" stroke-width="3"/>
+      <rect x="918" y="462" width="12" height="22" rx="5" fill="#3d2413"/>
+      <text x="960" y="112" text-anchor="middle" font-family="Georgia" font-size="19" fill="#f6ead2" letter-spacing="4">EXIT</text>
+    </g>
+    <g id="water">
+      <rect x="0" y="596" width="1060" height="170" fill="rgba(64,196,205,.55)"/>
+      <path d="M0 596 Q 90 580 180 596 T 360 596 T 540 596 T 720 596 T 900 596 T 1080 596 L1080 612 Q 990 626 900 612 T 720 612 T 540 612 T 360 612 T 180 612 T 0 612 Z" fill="#9be7e2" opacity=".8"/>
+      <circle cx="180" cy="640" r="5" fill="#dff7f5" opacity=".7"/><circle cx="620" cy="652" r="4" fill="#dff7f5" opacity=".6"/>
+      <circle cx="880" cy="638" r="6" fill="#dff7f5" opacity=".5"/>
+      <g opacity=".9"><path d="M770 648 Q792 634 812 648 Q792 662 770 648 Z" fill="#f2a541"/><path d="M770 648 L754 638 L754 658 Z" fill="#e4572e"/><circle cx="800" cy="645" r="3" fill="#14232b"/></g>
+    </g>
+  </svg>
+
+  <div id="tideMeter">🌊 TIDE<div class="bar"><div id="tideFill"></div></div><div id="tideLabel">coming in…</div></div>
+  <div id="catBubble" role="status" aria-live="polite"></div>
+
+  <button class="hotspot" data-act="chart" style="left:8.5%;top:12%;width:20%;height:39%"><span class="tag">Star chart</span></button>
+  <button class="hotspot" data-act="books" style="left:6%;top:47%;width:17%;height:15%"><span class="tag">Bookshelf</span></button>
+  <button class="hotspot" data-act="plant" style="left:29%;top:62%;width:14%;height:31%"><span class="tag">Plant pot</span></button>
+  <button class="hotspot" data-act="desk" style="left:37%;top:52%;width:30%;height:14%"><span class="tag">Desk &amp; telescope</span></button>
+  <button class="hotspot" data-act="window" style="left:36%;top:8%;width:28%;height:46%"><span class="tag">Porthole</span></button>
+  <button class="hotspot" data-act="drawer" style="left:39%;top:67%;width:13%;height:15%"><span class="tag">Locked drawer</span></button>
+  <button class="hotspot" data-act="safe" style="left:67%;top:69%;width:12.5%;height:20%"><span class="tag">Iron safe</span></button>
+  <button class="hotspot" data-act="door" style="left:83%;top:18%;width:15.5%;height:72%"><span class="tag">Exit door</span></button>
+
+  <div class="overlay" id="keypadOverlay">
+    <div class="card" id="keypadCard">
+      <h2>🔐 The iron safe</h2>
+      <p>Four brass dials. Somewhere in this room, the numbers are hiding in plain sight.</p>
+      <div id="codeDisplay">_ _ _ _</div>
+      <div class="pad" id="pad"></div>
+      <button class="closeBtn" id="keypadClose" type="button">Step back</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="winOverlay">
+    <div class="card" id="winCard">
+      <h2>🐱🌅 Dry land!</h2>
+      <p id="winText"></p>
+      <button id="againBtn" type="button">Play again</button>
+    </div>
+  </div>
+</div>
+
+<div id="bar">
+  <div id="inventory"><span class="label">Miso<br>carries</span><div id="slots" style="display:flex;gap:10px"></div></div>
+  <div id="locks">
+    <span class="lockDot" id="lock1">🗄️ Drawer</span> →
+    <span class="lockDot" id="lock2">🔐 Safe</span> →
+    <span class="lockDot" id="lock3">🚪 Door</span>
+  </div>
+</div>
+<footer>Click things to inspect · select an item, then click where to use it · every lock you open, the tide rises</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const ITEMS = {
+  brassKey:{ico:"🗝️", name:"Brass key"},
+  lens:{ico:"🔍", name:"Lens"},
+  note:{ico:"📜", name:"Note"},
+  exitKey:{ico:"🔑", name:"Exit key"}
+};
+let S, startedAt, timer;
+function freshState(){
+  return {inv:[], selected:null, plant:false, drawer:false, chartRead:false,
+          safe:false, escaped:false, moves:0, hints:0, code:""};
+}
+function say(html){ $("catBubble").innerHTML = html; }
+function bump(){ S.moves++; $("moves").textContent = "moves " + S.moves; }
+function addItem(id){ if(!S.inv.includes(id)) S.inv.push(id); renderInv(); }
+function renderInv(){
+  const box = $("slots"); box.innerHTML = "";
+  for(let i=0;i<4;i++){
+    const id = S.inv[i], d = document.createElement("button");
+    d.type = "button"; d.className = "slot" + (id ? " filled" : "") + (S.selected===id && id ? " selected" : "");
+    d.innerHTML = id ? '<span class="ico">'+ITEMS[id].ico+'</span>'+ITEMS[id].name : '<span class="ico">·</span>empty';
+    if(id) d.onclick = () => { S.selected = (S.selected===id ? null : id);
+      say(S.selected ? "Holding the <b>"+ITEMS[id].name+"</b>. Now click where it belongs." : "Paws empty. What next?");
+      renderInv(); };
+    box.appendChild(d);
+  }
+}
+function setStage(n, label){
+  document.body.className = n ? "stage"+n : "";
+  $("tideLabel").textContent = label;
+}
+function openLock(n){ $("lock"+n).classList.add("open"); }
+
+const actions = {
+  plant(){
+    if(S.plant) return say("Just wet soil and one very smug fern.");
+    S.plant = true; addItem("brassKey");
+    say("Something glints in the soil — a <b>brass key</b>! The keeper always hid spares in the fern.");
+  },
+  books(){
+    say("Tide tables, star atlases, and <i>101 Ways to Ignore a Cat</i>. The keeper read that one twice.");
+  },
+  desk(){
+    say("The telescope points at the moon. The globe spins slowly. The candle is winning against the damp — for now.");
+  },
+  window(){
+    say(S.safe ? "The moon is high and the water higher. Time to go, Miso."
+               : "Dusk over the harbour. The tide gauge outside is climbing faster than it should.");
+  },
+  chart(){
+    if(S.chartRead) return say("The chart's corner reads <b>27°49′ N · 49°27′ E</b>. Four numbers, hiding in plain sight.");
+    if(S.selected === "lens"){
+      S.chartRead = true; S.selected = null; renderInv();
+      $("chartCoords").textContent = "27°49′ N · 49°27′ E";
+      say("Through the lens, tiny print appears: <b>27°49′ N · 49°27′ E</b>. Coordinates… or a code?");
+    } else if(S.inv.includes("lens")){
+      say("The corner print is tiny. Select the <b>lens</b> in your paws, then look again.");
+    } else {
+      say("A beautiful star chart. There is tiny print in the corner, too small for cat eyes. You need to magnify it.");
+    }
+  },
+  drawer(){
+    if(S.drawer) return say("Empty now, except for the smell of ink and peppermints.");
+    if(S.selected === "brassKey" || S.inv.includes("brassKey")){
+      S.drawer = true; S.selected = null;
+      addItem("lens"); addItem("note"); openLock(1); setStage(1, "ankle-deep!");
+      $("drawerFront").setAttribute("transform","translate(0 14)");
+      say("Click! Inside: a <b>magnifying lens</b> and a note — <i>“The chart remembers the numbers. — K.”</i> Outside, the tide just jumped. <b>Lock 1 open.</b>");
+      renderInv();
+    } else {
+      say("Locked tight. A small brass keyhole winks at you. Where would a keeper hide a spare?");
+    }
+  },
+  safe(){
+    if(S.safe) return say("Open and empty. The fish outside the porthole applauds, probably.");
+    S.code = ""; renderCode(); $("keypadOverlay").classList.add("show");
+  },
+  door(){
+    if(S.escaped) return;
+    if(S.selected === "exitKey" || S.inv.includes("exitKey")){
+      S.escaped = true; openLock(3); setStage(2, "escaping!");
+      $("doorLeaf").setAttribute("transform","translate(-26 0) skewY(-3)");
+      const secs = Math.floor((Date.now()-startedAt)/1000);
+      $("winText").innerHTML =
+        "The exit key turns. Salt air, gulls, and a very smug cat on the lighthouse steps.<br><br>" +
+        "⏱ " + Math.floor(secs/60) + ":" + String(secs%60).padStart(2,"0") +
+        " &nbsp;·&nbsp; 🐾 " + S.moves + " moves &nbsp;·&nbsp; 💡 " + S.hints + " hints<br>" +
+        "The tide keeps the observatory. Miso keeps the story.";
+      setTimeout(()=>$("winOverlay").classList.add("show"), 650);
+      say("<b>Freedom!</b> Wet paws, dry land, full heart.");
+    } else {
+      say("The exit door is locked with a heavy iron key. Not a brass one — something sturdier, kept somewhere safer.");
+    }
+  }
+};
+document.querySelectorAll(".hotspot").forEach(b=>{
+  b.addEventListener("click", ()=>{ if(S.escaped) return; bump(); actions[b.dataset.act](); });
+});
+
+const pad = $("pad");
+["1","2","3","4","5","6","7","8","9","⌫","0","✓"].forEach(k=>{
+  const b = document.createElement("button"); b.type="button"; b.textContent=k;
+  b.onclick = ()=>pressKey(k); pad.appendChild(b);
+});
+function renderCode(){
+  $("codeDisplay").textContent = (S.code + "____").slice(0,4).split("").join(" ");
+}
+function pressKey(k){
+  if(k === "⌫") S.code = S.code.slice(0,-1);
+  else if(k === "✓") return tryCode();
+  else if(S.code.length < 4) S.code += k;
+  renderCode();
+  if(S.code.length === 4) setTimeout(tryCode, 220);
+}
+function tryCode(){
+  bump();
+  if(S.code === "2749"){
+    S.safe = true; addItem("exitKey"); openLock(2); setStage(2, "waist-high!");
+    $("safeDoor").setAttribute("transform","translate(-16 0) skewY(-4)");
+    $("keypadOverlay").classList.remove("show");
+    say("27… 49… <b>CLUNK.</b> Inside lies a heavy <b>iron exit key</b>. The water is at the desk legs now — <b>lock 2 open</b>, one to go!");
+  } else {
+    const card = $("keypadCard"); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+    S.code = ""; renderCode();
+    say("The dials spin back to zero. Wrong numbers. The chart knows — have you read it properly?");
+  }
+}
+$("keypadClose").onclick = ()=>$("keypadOverlay").classList.remove("show");
+document.addEventListener("keydown", e=>{
+  if(!$("keypadOverlay").classList.contains("show")) return;
+  if(/^[0-9]$/.test(e.key)) pressKey(e.key);
+  if(e.key === "Backspace") pressKey("⌫");
+  if(e.key === "Enter") pressKey("✓");
+  if(e.key === "Escape") $("keypadOverlay").classList.remove("show");
+});
+
+$("hintBtn").onclick = ()=>{
+  S.hints++;
+  if(!S.plant) say("💡 Keepers hide spare keys near living things. Sniff around the <b>plant pot</b>.");
+  else if(!S.drawer) say("💡 Select the <b>brass key</b>, then click the <b>desk drawer</b>.");
+  else if(!S.chartRead) say("💡 Select the <b>lens</b>, then click the <b>star chart</b> on the left wall.");
+  else if(!S.safe) say("💡 The chart reads <b>27°49′</b>. Four numbers, in order, on the <b>safe</b>.");
+  else if(!S.escaped) say("💡 Select the <b>exit key</b> and click the <b>door</b>. Swim if you must.");
+};
+$("resetBtn").onclick = init;
+$("againBtn").onclick = ()=>{ $("winOverlay").classList.remove("show"); init(); };
+
+function init(){
+  S = freshState(); startedAt = Date.now();
+  document.body.className = "";
+  $("tideLabel").textContent = "coming in…";
+  $("moves").textContent = "moves 0";
+  ["lock1","lock2","lock3"].forEach(id=>$(id).classList.remove("open"));
+  $("chartCoords").textContent = "27° ?′ N · 49° ?′ E";
+  $("drawerFront").removeAttribute("transform");
+  $("safeDoor").removeAttribute("transform");
+  $("doorLeaf").removeAttribute("transform");
+  renderInv();
+  say("The keeper rowed out at dusk and locked the door behind him. The tide is rising, Miso. <b>Find a way out — three locks, one cat.</b>");
+  clearInterval(timer);
+  timer = setInterval(()=>{
+    const s = Math.floor((Date.now()-startedAt)/1000);
+    $("clock").textContent = "⏱ " + Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
+  }, 500);
+}
+init();
+</script>
+</body>
+</html>
